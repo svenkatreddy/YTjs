@@ -1,7 +1,3 @@
-if(typeof exports === 'object' ) {
-   var XMLHttpRequest = require("xmlhttprequest").XMLHttpRequest;
-}
-
 (function (root, factory) {
 	if ( typeof define === 'function' && define.amd ) {
 		define([], factory(root));
@@ -88,13 +84,12 @@ if(typeof exports === 'object' ) {
             return false;
           }
          
-          var myUrl= self.yt.apiUrl+"videos?id="+options.videoId+"&part=snippet,statistics,contentDetails&key="+self.yt.apikey;
+          var myUrl= self.yt.apiUrl+"videos?id="+encodeURIComponent(options.videoId)+"&part="+encodeURIComponent(options.part)+"&key="+encodeURIComponent(self.yt.apikey);
           self.util.debug(self,myUrl);
             
           self.util.ajaxGet({
               url: myUrl,
               dataType: 'json',
-              async: false,
               data: myData,
               success: function(data) {
                  
@@ -106,8 +101,12 @@ if(typeof exports === 'object' ) {
                  
                  var responseItems = self.util.deepExtend({},self.videoData);
         
-                 var firstItem = data.items[0];
-                 var snippet = firstItem ? firstItem.snippet : "";
+                 var firstItem = data.items && data.items[0];
+                 if(!firstItem) {
+                     callback(self.util.AllErrors(404), null);
+                     return false;
+                 }
+                 var snippet = firstItem.snippet || "";
                  var contentDetails = firstItem.contentDetails;
                  var statistics = firstItem.statistics;
                  
@@ -115,7 +114,7 @@ if(typeof exports === 'object' ) {
                      responseItems = self.util.deepExtend({}, responseItems, snippet);
                  }
                  
-                 if(snippet.thumbnails) {
+                 if(snippet && snippet.thumbnails) {
                     responseItems.dthumbnail =  snippet.thumbnails.default ? snippet.thumbnails.default.url : "";
                     responseItems.mthumbnail =  snippet.thumbnails.medium ? snippet.thumbnails.medium.url : "";
                     responseItems.hthumbnail =  snippet.thumbnails.high ? snippet.thumbnails.high.url : "";
@@ -169,7 +168,7 @@ if(typeof exports === 'object' ) {
         self.util.debug(self,'Method: search');
         self.util.debug(self,options);
         
-        if(self.apikey === "") { 
+        if(!self.yt.apikey) { 
             callback(self.util.AllErrors(0));
             return false;
         }
@@ -230,19 +229,16 @@ if(typeof exports === 'object' ) {
         }
         
        
-       if(options.keyword) {
-         options.keyword = "&q="+options.keyword;
-       }  
+       var keywordParam = options.keyword ? "&q="+encodeURIComponent(options.keyword) : "";
         
         
-       var myUrl = self.yt.apiUrl + "search?part=snippet"+options.navigate+"&maxResults="+options.maxResults+"&order="+options.order+"&key="+self.yt.apikey+options.extraparam;
+       var myUrl = self.yt.apiUrl + "search?part=snippet"+keywordParam+options.navigate+"&maxResults="+encodeURIComponent(options.maxResults)+"&order="+encodeURIComponent(options.order)+"&key="+encodeURIComponent(self.yt.apikey)+options.extraparam;
        
        self.util.debug(self,myUrl);
        
          self.util.ajaxGet({
           url: myUrl,
           dataType: 'json',
-          async: false,
           data: myData,
           success: function(data) {
               
@@ -255,17 +251,18 @@ if(typeof exports === 'object' ) {
                  data = JSON.parse(data);
               }
               
-              totalResults = data.pageInfo.totalResults;
+              totalResults = data.pageInfo ? data.pageInfo.totalResults : 0;
               
-              if(totalResults == 0) {
+              if(totalResults == 0 || !data.items || data.items.length === 0) {
                   callback(self.util.AllErrors(13));
                   return false;
               }
               
-              var items = data.items;
+              var items = data.items || [];
               var itemsLength = items.length;
               var response = {};
               var videos = [];
+              var videosReturned = 0;
               
               response.totalResults = totalResults;
               
@@ -277,14 +274,13 @@ if(typeof exports === 'object' ) {
                      
                     
                 if(options.type.toLowerCase() === "detailed") {
-                  var videosReturned = 0;
-                  self.getdata({videoId: videos[i].videoId}, function(err, videoData){
+                  (function(index) {
+                  self.getdata({videoId: videos[index].videoId}, function(err, videoData){
                      if(err) {
-                       callback(err, response);
                        self.util.debug(self,err);
+                     } else {
+                       videos[index] = videoData;
                      }
-                     
-                     videos[i] = videoData;
                      videosReturned = videosReturned + 1;
                      
                      
@@ -300,6 +296,7 @@ if(typeof exports === 'object' ) {
                         callback(null, response);
                      }
                   });
+                  })(i);
                 } else if(i === itemsLength -1) {
                     if(data.nextPageToken) self.searchOptions.nextPageToken = data.nextPageToken;
                     if(data.prevPageToken) self.searchOptions.prevPageToken = data.prevPageToken;
@@ -313,13 +310,12 @@ if(typeof exports === 'object' ) {
                 }
 
               }
-              
-           }
+           },
+           fail: function(data) { callback(data, null); }
          });
-            
 
       },
-      
+
       getComments: function (options, callback) {
         var self = this, myData, i, navigate="";
         var defaults = {
@@ -337,7 +333,7 @@ if(typeof exports === 'object' ) {
         self.util.debug(self,options);
         
         
-        if(self.apikey === "") { 
+        if(!self.yt.apikey) { 
           callback(self.util.AllErrors(0));
           return false;
         }
@@ -355,12 +351,12 @@ if(typeof exports === 'object' ) {
         }
         
         if(options.nextPageToken) {
-            self.searchOptions.nextPageToken = options.nextPageToken;
+            self.commentOptions.nextPageToken = options.nextPageToken;
             options.navigate = "next";
         }
         
         if(options.prevPageToken) {
-            self.searchOptions.prevPageToken = options.prevPageToken;
+            self.commentOptions.prevPageToken = options.prevPageToken;
             options.navigate = "prev";
         }
         
@@ -391,13 +387,12 @@ if(typeof exports === 'object' ) {
         
         options = self.util.deepExtend({}, defaults, options);
         
-        var myUrl= self.yt.apiUrl+"commentThreads?part=snippet&videoId="+options.videoId+navigate+"&maxesults="+options.maxResults+"&key="+self.yt.apikey; //+"&maxResults="+maxResults;
+        var myUrl= self.yt.apiUrl+"commentThreads?part=snippet&videoId="+encodeURIComponent(options.videoId)+navigate+"&maxResults="+encodeURIComponent(options.maxResults)+"&key="+encodeURIComponent(self.yt.apikey);
         self.util.debug(self,myUrl);
 
         self.util.ajaxGet({
           url: myUrl,
           dataType: 'json',
-          async: false,
           data: myData,
           success: function(data) {
             var entries;
@@ -421,14 +416,15 @@ if(typeof exports === 'object' ) {
               self.commentOptions.prevPageToken = data.prevPageToken;
               
               if(comments.totalResults == 0) {
-                return this.ErrorAll(13);
+                callback(self.util.AllErrors(13), comments);
+                return false;
               }
               
               //comments.index = startindex;
               
               comments.items = [];
               
-              for(i=0; i<comments.resultsPerPage; i++) {
+              for(i=0; i<Math.min(comments.resultsPerPage || data.items.length, data.items.length); i++) {
                 comments.items[i] = data.items[i].snippet.topLevelComment.snippet;
               }
               callback(null, comments);
@@ -436,7 +432,8 @@ if(typeof exports === 'object' ) {
              }
              callback(self.util.AllErrors(404), comments);
              return false;
-          }
+          },
+          fail: function(data) { callback(data, null); }
        });
       },
       
@@ -458,7 +455,7 @@ if(typeof exports === 'object' ) {
         self.util.debug(self,options);
         
         
-        if(self.apikey === "") { 
+        if(!self.yt.apikey) { 
           callback(self.util.AllErrors(0));
           return false;
         }
@@ -470,7 +467,9 @@ if(typeof exports === 'object' ) {
         
         options = self.util.deepExtend({}, defaults, options);
         
-        options.extraparam = options.extraparam + "&type=video&relatedToVideoId=" + options.videoId;
+        // Note: YouTube removed support for relatedToVideoId on 2023-08-07.
+        // This method is kept for compatibility and may no longer return results.
+        options.extraparam = options.extraparam + "&type=video&relatedToVideoId=" + encodeURIComponent(options.videoId);
         
         self.search(options, callback);
       }
@@ -485,6 +484,8 @@ if(typeof exports === 'object' ) {
             var errors ={
                 "0":["NO_API_KEY", "Please Provide Api Key using object.apikey (or) inside $youtube(apikey)"],
                 "1":["NO_VIDEO_ID", "Please Supply video id while calling the function ex:getdata(videoid)"],
+                "2":["NO_KEYWORD_OR_VIDEO_ID", "Please supply a keyword or video id"],
+                "111":["NO_OPTIONS", "Please supply an options object"],
                 "11":["NO_KEYWORD", "Please Provide Keyword to search"],
                 "12":["MAX_RESULTS_OUT_OF_RANGE", "Please Enter Valid maxResults value ranging from 0 to 50"],
                 "13":["OUT_OF_RANGE", "Less than zero values"],
@@ -514,42 +515,54 @@ if(typeof exports === 'object' ) {
         },
         
         ajaxGet : function(options) {
-          if( !options ) {
-            return false;  
+          if(!options || !options.url) {
+            return false;
           }
-          
-          if(!options.url) {
-            return false;  
+          var success = options.success || function(){};
+          var fail = options.fail || function(){};
+
+          // Built-in fetch covers Node 18+ and modern browsers, so the
+          // xmlhttprequest dependency is no longer needed. Older browsers
+          // without fetch fall back to XMLHttpRequest.
+          if(typeof fetch === "function") {
+            fetch(options.url).then(function(response) {
+              return response.text().then(function(text) {
+                if(response.status >= 200 && response.status < 400) {
+                  success(text);
+                } else {
+                  var err = new Error("Request failed with status " + response.status);
+                  err.status = response.status;
+                  err.body = text;
+                  fail(err);
+                }
+              });
+            }).catch(fail);
+            return true;
           }
-          
-          if(!options.success) {
-              options.success = function(){}
-          }
-          
-          if(!options.fail) {
-              options.fail = function(){}
+
+          if(typeof XMLHttpRequest === "undefined") {
+            fail(new Error("No fetch or XMLHttpRequest available in this environment"));
+            return false;
           }
           var request = new XMLHttpRequest();
-        
           request.open('GET', options.url, true);
-            
-            request.onload = function() {
-              if (request.status >= 200 && request.status < 400) {
-                // Success!
-                var resp = request.responseText;
-                options.success(resp);
-              } else {
-                options.fail(request);
-              }
-            };
-            
-            request.onerror = function() {
-              // There was a connection error of some sort
-            };
-            
-            request.send(); 
+          request.onload = function() {
+            if (request.status >= 200 && request.status < 400) {
+              success(request.responseText);
+            } else {
+              var err = new Error("Request failed with status " + request.status);
+              err.status = request.status;
+              err.body = request.responseText;
+              fail(err);
+            }
+          };
+          request.onerror = function() {
+            fail(new Error("Network error"));
+          };
+          request.send();
+          return true;
         },
-        
+
         deepExtend : function(out) {
           out = out || {};
           
