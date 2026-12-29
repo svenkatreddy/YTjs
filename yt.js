@@ -60,8 +60,21 @@
     $youtube.fn = $youtube.prototype = {
        
       getdata: function (passedOptions, callback) {
-          
+
           var self = this;
+          if(typeof callback !== 'function') {
+            return new Promise(function(resolve, reject) {
+              self.getdata(passedOptions, function(err, result) {
+                if(err) {
+                  if(result) err.result = result;
+                  reject(err);
+                } else {
+                  resolve(result);
+                }
+              });
+            });
+          }
+
           //var deepExtend = self.util.deepExtend;
           var myData;
           var defaults = {
@@ -155,6 +168,19 @@
         
       search: function (options, callback) {
         var self = this, myData, i;
+          if(typeof callback !== 'function') {
+            return new Promise(function(resolve, reject) {
+              self.search(options, function(err, result) {
+                if(err) {
+                  if(result) err.result = result;
+                  reject(err);
+                } else {
+                  resolve(result);
+                }
+              });
+            });
+          }
+
         var defaults = {
             maxResults : 25,
             type : "basic",
@@ -318,6 +344,19 @@
 
       getComments: function (options, callback) {
         var self = this, myData, i, navigate="";
+          if(typeof callback !== 'function') {
+            return new Promise(function(resolve, reject) {
+              self.getComments(options, function(err, result) {
+                if(err) {
+                  if(result) err.result = result;
+                  reject(err);
+                } else {
+                  resolve(result);
+                }
+              });
+            });
+          }
+
         var defaults = {
           maxResults : 25,
           type : "basic",
@@ -439,6 +478,19 @@
       
       getRelatedVideos: function (options, callback) {
         var self = this;
+          if(typeof callback !== 'function') {
+            return new Promise(function(resolve, reject) {
+              self.getRelatedVideos(options, function(err, result) {
+                if(err) {
+                  if(result) err.result = result;
+                  reject(err);
+                } else {
+                  resolve(result);
+                }
+              });
+            });
+          }
+
         var defaults = {
           maxResults : 25,
           type : "basic",
@@ -472,7 +524,14 @@
         options.extraparam = options.extraparam + "&type=video&relatedToVideoId=" + encodeURIComponent(options.videoId);
         
         self.search(options, callback);
-      }
+      },
+
+      // Promise aliases. Calling a method without a callback also
+      // returns a promise, these names just make that explicit.
+      getdataAsync: function (options) { return this.getdata(options); },
+      searchAsync: function (options) { return this.search(options); },
+      getCommentsAsync: function (options) { return this.getComments(options); },
+      getRelatedVideosAsync: function (options) { return this.getRelatedVideos(options); }
         
         
     };

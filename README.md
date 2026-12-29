@@ -261,3 +261,19 @@ replacement in the YouTube Data API v3.
 ## License
 
 ISC. See the LICENSE file.
+
+## Promises
+
+Every method returns a promise when no callback is given, and there are
+explicit `Async` aliases if you prefer them:
+
+```js
+const youtube = require('ytjs')("API KEY");
+
+const video = await youtube.getdata({ videoId: "TlgqWeuhJj4" });
+const results = await youtube.searchAsync({ keyword: "rihanna love" });
+const comments = await youtube.getComments({ videoId: "TlgqWeuhJj4" });
+```
+
+Errors reject the promise with the same error object the callback form
+receives. The callback form keeps working as before.

@@ -4,7 +4,7 @@
   "description": "Youtube API v3 Universal Javascript Library for nodeJS, AMD and browser which provides easy API",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/yt.test.js"
+    "test": "node --test test/yt.test.js test/promise.test.js"
   },
   "repository": {
     "type": "git",
