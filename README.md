@@ -246,3 +246,18 @@ Debug mode will print details to your console. you can enable debug mode during 
 
 [ ] Please open an issue
 
+
+## Notes
+
+Node 22 or newer is required for the npm package. Requests use the built-in
+`fetch` in Node and modern browsers, with an `XMLHttpRequest` fallback in
+older browsers, so there are no runtime dependencies.
+
+`getRelatedVideos` uses the `relatedToVideoId` search parameter. YouTube
+removed support for that parameter on 2023-08-07, so this method is kept
+only for compatibility and may no longer return results. There is no direct
+replacement in the YouTube Data API v3.
+
+## License
+
+ISC. See the LICENSE file.
