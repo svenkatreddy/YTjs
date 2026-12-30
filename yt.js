@@ -525,18 +525,23 @@
           // xmlhttprequest dependency is no longer needed. Older browsers
           // without fetch fall back to XMLHttpRequest.
           if(typeof fetch === "function") {
+            // Keep success and fail out of the catch chain. If the
+            // caller's callback throws, that is their bug surfacing,
+            // not a failed request, and it must not run twice.
             fetch(options.url).then(function(response) {
               return response.text().then(function(text) {
-                if(response.status >= 200 && response.status < 400) {
-                  success(text);
-                } else {
-                  var err = new Error("Request failed with status " + response.status);
-                  err.status = response.status;
-                  err.body = text;
-                  fail(err);
-                }
+                return { status: response.status, text: text };
               });
-            }).catch(fail);
+            }).then(function(result) {
+              if(result.status >= 200 && result.status < 400) {
+                success(result.text);
+              } else {
+                var err = new Error("Request failed with status " + result.status);
+                err.status = result.status;
+                err.body = result.text;
+                fail(err);
+              }
+            }, fail);
             return true;
           }
 

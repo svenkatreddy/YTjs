@@ -144,3 +144,29 @@ test('getRelatedVideos still builds the legacy request', async () => {
   assert.equal(result.videos[0].videoId, 'v9');
   assert.match(calls[0], /relatedToVideoId=v1/);
 });
+
+test('a throwing callback runs once, not again as a failure', async () => {
+  // In a child process, because the consumer error should surface
+  // as an unhandled rejection, which the test runner would
+  // otherwise report as a failure of this test itself.
+  const { execFile } = require('node:child_process');
+  const path = require('node:path');
+  const body = JSON.stringify({
+    kind: 'youtube#videoListResponse',
+    items: [{ snippet: { title: 'One' }, contentDetails: { duration: 'PT5S' }, statistics: {} }],
+  });
+  const script = [
+    'global.fetch = async () => ({ status: 200, text: async () => ' + JSON.stringify(body) + ' });',
+    'let count = 0;',
+    "process.on('exit', () => console.log('count=' + count));",
+    'require(' + JSON.stringify(path.join(__dirname, '..')) + ")('test-key')",
+    "  .getdata({ videoId: 'v1' }, () => { count += 1; throw new Error('consumer bug'); });",
+  ].join('\n');
+  const { stdout, stderr } = await new Promise((resolve) => {
+    execFile(process.execPath, ['-e', script], (err, stdout, stderr) => {
+      resolve({ err, stdout, stderr });
+    });
+  });
+  assert.match(stdout, /count=1/);
+  assert.match(stderr, /consumer bug/);
+});
